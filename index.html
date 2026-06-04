@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Purchase Order - Secure Form</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        :root { --blue: #0054a6; --light-gray: #f8f9fa; --border-color: #dee2e6; --text-main: #333333; }
+        @page { size: A4 portrait; margin: 0; }
+        
+        body { font-family: 'Inter', sans-serif; background: #525659; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: flex-start; color: var(--text-main); min-height: 100vh; }
+        
+        #login-section { background: white; padding: 40px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); width: 100%; max-width: 480px; margin-top: 50px; }
+        .login-title { color: var(--blue); text-align: center; margin-top: 0; margin-bottom: 25px; font-size: 24px; font-weight: 700; }
+	    .login-logo { display: block; margin: 0 auto 20px auto; max-width: 180px; height: auto; }
+        .login-group { margin-bottom: 15px; }
+        .login-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: #555;}
+        .login-group select, .login-group input { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 4px; font-family: inherit; font-size: 14px; box-sizing: border-box;}
+        .btn-login { width: 100%; background: var(--blue); color: white; border: none; padding: 12px; font-size: 14px; font-weight: bold; border-radius: 4px; cursor: pointer; margin-top: 10px; }
+        .btn-login:disabled { background: #6c757d; cursor: not-allowed; }
+
+        .po-container { background: white; width: 210mm; padding: 15mm; box-shadow: 0 0 15px rgba(0,0,0,0.5); box-sizing: border-box; position: relative; display: none; }
+
+        .header { border-bottom: 3px solid var(--blue); padding-bottom: 15px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
+        .comp-info { flex: 1; }
+        .comp-name { font-size: 22px; font-weight: 700; text-transform: uppercase; margin: 0; color: var(--blue); }
+        .comp-addr { font-size: 12px; margin: 5px 0 0 0; color: #555; max-width: 350px; line-height: 1.4; }
+
+        .doc-title-area { text-align: right; }
+        .doc-title { font-size: 24px; margin:0 0 5px 0; color: var(--text-main); letter-spacing: 1px;}
+        .po-meta { font-size: 12px; margin: 2px 0; }
+        .po-meta input { padding: 4px; border: 1px solid var(--border-color); border-radius: 3px; font-family: inherit;}
+
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px 30px; margin-bottom: 20px; font-size: 12px; background: var(--light-gray); padding: 15px; border-radius: 6px; border: 1px solid var(--border-color); }
+        .field-group { margin-bottom: 8px; }
+        .field-group label { font-weight: 600; display: block; margin-bottom: 4px; font-size: 11px; color: #555; }
+        select, input, textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px; box-sizing: border-box; font-family: inherit; }
+        input[readonly], textarea[readonly] { background-color: #e9ecef; color: #495057; border-color: #ced4da; }
+        input.locked-text { font-weight: 600; color: var(--blue); background-color: #e9ecef;}
+
+        /* v19: Searchable datalist input styling */
+        input.searchable {
+            cursor: text;
+            background-color: #fff;
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><circle cx='11' cy='11' r='7'/><line x1='21' y1='21' x2='16.65' y2='16.65'/></svg>");
+            background-repeat: no-repeat;
+            background-position: right 6px center;
+            padding-right: 24px;
+        }
+        input.searchable.invalid-value {
+            background-color: #fff5f5;
+            border-color: #e74c3c;
+            color: #c0392b;
+        }
+        input.searchable:focus {
+            outline: 2px solid var(--blue);
+            outline-offset: -1px;
+            border-color: var(--blue);
+        }
+        
+        .flex-row { display: flex; gap: 10px; }
+        .code-box { font-weight: bold; text-align: center; color: var(--blue); }
+
+        table.order-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 20px; }
+        table.order-table th { background: var(--blue); color: white; border: 1px solid var(--blue); padding: 8px 5px; text-align: center; }
+        table.order-table td { border: 1px solid var(--border-color); padding: 5px; vertical-align: middle; }
+        
+        .col-num { width: 24px; text-align: center; }
+        .col-mat { width: 70px; }
+        .col-qty { width: 38px; }
+        .col-pricelist { width: 75px; text-align: right; }
+        .col-price { width: 75px; text-align: right; }
+        .col-disc { width: 38px; text-align: center; }
+        .col-net { width: 80px; text-align: right; }
+        .col-status { width: 22px; text-align: center; }
+
+        input.edit { border: none; outline: none; width: 100%; background: transparent; }
+        input.readonly-num { background: transparent; border: none; text-align: right; width: 100%; font-weight: 600; color: #333; outline: none;}
+
+        /* v18: Status dot kecil persegi — 1/5 ukuran kolom status lama */
+        .status-dot {
+            width: 14px;
+            height: 14px;
+            display: inline-block;
+            border: 1px solid #888;
+            border-radius: 2px;
+            box-sizing: border-box;
+            vertical-align: middle;
+        }
+        .status-dot.s-green { background: #27ae60; border-color: #1e8449; }
+        .status-dot.s-white { background: #ffffff; border-color: #999; }
+        .status-dot.s-loading {
+            background: #ffeeba;
+            border-color: #f0c14b;
+            animation: pulse 1s ease-in-out infinite;
+        }
+        @keyframes pulse { 0%,100%{opacity:0.6;} 50%{opacity:1;} }
+
+        /* v18: Kolom warning — HIDDEN dari layar & dari PDF.
+           Tidak pakai display:none supaya elemen tetap ada di DOM
+           (untuk JS detection). Pakai width 0 + overflow hidden. */
+        .col-warn { width: 0 !important; padding: 0 !important; border: none !important; overflow: hidden; }
+        .warn-cell { display: none; }
+
+        /* v18: Warning row di bawah produk yang bermasalah (hanya screen, NOT PDF) */
+        tr.warn-row td {
+            background: #fff3cd;
+            color: #856404;
+            font-size: 10px;
+            font-style: italic;
+            padding: 4px 8px;
+            border: 1px solid #ffeaa7;
+        }
+        /* Pas print PDF, sembunyikan warn-row */
+        @media print { tr.warn-row { display: none !important; } }
+
+
+        .footer-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 20px; padding-bottom: 20px; }
+        .signature-box { width: 220px; text-align: center; font-size: 12px;}
+        .sign-line { border-bottom: 1px solid #000; height: 60px; margin-top: 10px; margin-bottom: 5px; }
+        
+        .grand-total-box { width: 280px; border: 2px solid var(--blue); border-radius: 6px; padding: 12px; font-size: 13px; background: white; }
+        .total-row { display: flex; justify-content: space-between; margin-bottom: 6px; }
+        .total-row.grand { font-size: 16px; font-weight: 700; color: var(--blue); border-top: 2px solid var(--border-color); padding-top: 6px; margin-top: 6px; }
+        .price-note { font-size: 5px; color: #555; margin-top: 5px; line-height: 1.1; font-style: italic; }
+
+        .btn-area { margin-top: 10px; text-align: center; display: flex; gap: 15px; justify-content: center;}
+        .btn-submit { padding: 12px 25px; cursor: pointer; font-weight: bold; border-radius: 6px; border: none; font-family: inherit; font-size: 15px; background: var(--blue); color: white; width: 100%; max-width: 400px; transition: 0.3s;}
+        
+        #loading { position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(255,255,255,0.9); z-index:100; display:flex; align-items:center; justify-content:center; font-size: 18px; font-weight: bold; color: var(--blue); backdrop-filter: blur(2px); }
+
+        @keyframes wave-flag {
+            0% { transform: rotate(0deg) translateY(0px) skewY(0deg); }
+            25% { transform: rotate(4deg) translateY(-1px) skewY(3deg); }
+            50% { transform: rotate(0deg) translateY(0px) skewY(0deg); }
+            75% { transform: rotate(-4deg) translateY(1px) skewY(-3deg); }
+            100% { transform: rotate(0deg) translateY(0px) skewY(0deg); }
+        }
+        .bendera-jerman {
+            height: 24px; 
+            box-shadow: 2px 2px 6px rgba(0,0,0,0.3);
+            border-radius: 3px;
+            transform-origin: center left; 
+            animation: wave-flag 1.5s ease-in-out infinite; 
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="login-section">
+    <div id="loadingLogin" style="text-align: center; font-weight: bold; color: var(--blue); margin-bottom: 15px; display: flex; align-items: center; justify-content: center; gap: 10px;">
+    ⏳ Menghubungkan ke Server FUCHS di Jerman
+    <img src="https://flagcdn.com/w40/de.png" alt="Jerman" class="bendera-jerman">
+</div>
+    <form id="loginForm" style="display: none;">
+	<img src="logo.png" alt="Logo FUCHS" class="login-logo">
+        <h2 class="login-title">FUCHS Lubricants Indonesia<br>Order System V 1.9</h2>
+        <div class="login-group">
+            <label>NAMA DISTRIBUTOR</label>
+            <input type="text" id="loginCust" class="searchable" list="loginCustList"
+                   placeholder="Ketik untuk cari distributor..." autocomplete="off" required>
+            <datalist id="loginCustList"></datalist>
+        </div>
+        <div class="login-group">
+            <label>PASSWORD</label>
+            <input type="password" id="loginPass" placeholder="Masukkan Password" required>
+        </div>
+        <button type="submit" id="btnLogin" class="btn-login">🔑 Masuk ke Form PO</button>
+        <p id="loginMsg" style="text-align:center; font-weight:bold; color:red; margin-top: 15px; font-size:13px;"></p>
+    </form>
+</div>
+
+<div class="po-container" id="po-document">
+    <div class="header">
+        <div class="comp-info">
+            <h2 id="headName" class="comp-name">NAMA DISTRIBUTOR</h2>
+            <p id="headAddr" class="comp-addr">Alamat Distributor</p>
+        </div>
+        <div class="doc-title-area">
+            <h1 class="doc-title">PURCHASE ORDER</h1>
+            <div class="po-meta"><strong>Date:</strong> <span id="curDate"></span></div>
+            <div class="po-meta"><strong>PO No:</strong> <input type="text" id="noPO" style="width:130px;" placeholder="Input No PO" required></div>
+        </div>
+    </div>
+
+    <form id="poForm">
+        <div class="info-grid">
+            <div>
+                <div class="field-group">
+                    <label>CUSTOMER / DISTRIBUTOR: 🔒 (Locked)</label>
+                    <div class="flex-row">
+                        <input type="text" id="custNameDisplay" class="locked-text" readonly style="flex: 2;">
+                        <input type="text" id="custCode" class="code-box" readonly style="flex: 1;">
+                    </div>
+                </div>
+                <div class="field-group">
+                    <label>SALES PIC:</label>
+                    <input type="text" id="selSales" class="searchable" list="selSalesList"
+                           placeholder="Ketik untuk cari sales..." autocomplete="off"
+                           oninput="onDatalistInput(this, 'sales', updateSales)" required>
+                    <datalist id="selSalesList"></datalist>
+                </div>
+                <div class="field-group">
+                    <label>SALES EMAIL:</label>
+                    <input type="email" id="salesEmail" readonly placeholder="Otomatis terisi">
+                </div>
+            </div>
+            <div>
+                <div class="field-group">
+                    <label>SEGMENT:</label>
+                    <div class="flex-row">
+                        <input type="text" id="selSeg" class="searchable" list="selSegList"
+                               placeholder="Ketik untuk cari segment..." autocomplete="off"
+                               oninput="onDatalistInput(this, 'seg', updateSeg)" required style="flex: 2;">
+                        <datalist id="selSegList"></datalist>
+                        <input type="text" id="segCode" readonly placeholder="Code" style="flex: 1;">
+                    </div>
+                </div>
+                <div class="field-group">
+                    <label>SHIP TO NAME:</label>
+                    <input type="text" id="selShip" class="searchable" list="selShipList"
+                           placeholder="Ketik untuk cari alamat kirim..." autocomplete="off"
+                           oninput="onDatalistInput(this, 'ship', updateShip)" required>
+                    <datalist id="selShipList"></datalist>
+                </div>
+                <div class="field-group">
+                    <label>SHIPPING ADDRESS:</label>
+                    <textarea id="shipAddr" rows="2" readonly></textarea>
+                </div>
+            </div>
+        </div>
+
+        <table class="order-table">
+            <thead>
+                <tr>
+                    <th class="col-num">No</th>
+                    <th class="col-mat">Mat. Code</th>
+                    <th>Product Description</th>
+                    <th class="col-qty">Qty</th>
+                    <th class="col-pricelist">Price List</th>
+                    <th class="col-price">Unit Price</th>
+                    <th class="col-disc">Disc%</th>
+                    <th class="col-net">Net Amount</th>
+                    <th class="col-status" title="Status PSM">•</th>
+                    <th class="col-warn"></th>
+                </tr>
+            </thead>
+            <tbody id="itemBody"></tbody>
+        </table>
+
+        <div class="footer-area">
+            <div class="signature-box">
+                <div>Disetujui Oleh,</div>
+                <div class="sign-line"></div>
+                <input type="text" id="inpPembuat" class="edit" style="text-align:center; font-weight:bold; font-size:12px;" placeholder="(Nama & Stempel)" required>
+            </div>
+
+            <div class="grand-total-box">
+                <div class="total-row"><span>Sub Total:</span><span>Rp <span id="vSubTotal">0</span></span></div>
+                <div class="total-row"><span>PPN (11%):</span><span>Rp <span id="vPPN">0</span></span></div>
+                <div class="total-row grand"><span>GRAND TOTAL:</span><span>Rp <span id="vTotal">0</span></span></div>
+                <div class="price-note">
+                    *indicative price. Harga yang berlaku sesuai dengan invoice yang ditagihkan oleh PT. Fuchs Lubricants Indonesia
+                </div>
+            </div>
+        </div>
+
+        <div class="action-zone" id="actionZone">
+            <div class="btn-area">
+                <button type="submit" id="btnSubmit" class="btn-submit">💾 Save + Download PDF</button>
+            </div>
+            <p id="msg" style="text-align:center; font-weight:bold; margin-top: 15px; font-size:14px;"></p>
+        </div>
+    </form>
+</div>
+
+<script>
+    // ⚠ GANTI URL INI dengan URL Web App GAS v17 Unified yang sudah di-deploy ulang
+    // setelah merge PSM + PO. URL lama (PO-only GAS) tidak akan jalan lagi karena
+    // file PO_Incoming sudah pindah ke spreadsheet PSM.
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxK1mABPcgj5ljfRE4sgUgOa_4mJ4IcKgEL5WMAGu_2UfMmvJvtl8MpF0o124xmiiN3/exec';
+    
+    let db = {};
+    let activeCustomer = "";
+    let activePassword = "";
+
+    document.getElementById('curDate').innerText = new Date().toLocaleDateString('id-ID');
+
+    function escapeHTML(str) {
+        if (!str) return "";
+        return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    window.onload = async function() {
+        try {
+            const res = await fetch(SCRIPT_URL + '?action=getDistributors');
+            const json = await res.json();
+            if (json.status === 'success') {
+                // v19: Populate datalist instead of select options
+                const dl = document.getElementById('loginCustList');
+                dl.innerHTML = '';
+                json.data.forEach(name => {
+                    const opt = document.createElement('option');
+                    opt.value = name;
+                    dl.appendChild(opt);
+                });
+                // Simpan list ke global untuk validation saat login
+                window._distributorList = json.data;
+
+                document.getElementById('loadingLogin').style.display = 'none';
+                document.getElementById('loginForm').style.display = 'block';
+            }
+        } catch (error) {
+            document.getElementById('loadingLogin').innerText = '❌ Gagal Terhubung ke Database Server.';
+            document.getElementById('loadingLogin').style.color = 'red';
+        }
+    };
+
+    document.getElementById('loginForm').onsubmit = async function(e) {
+        e.preventDefault();
+        const custName = document.getElementById('loginCust').value.trim();
+        const password = document.getElementById('loginPass').value;
+        const btn = document.getElementById('btnLogin');
+        const msg = document.getElementById('loginMsg');
+
+        if(!custName || !password) return;
+
+        // v19: Validasi distributor name harus ada di list
+        const validList = window._distributorList || [];
+        if (validList.indexOf(custName) === -1) {
+            msg.innerText = "❌ Nama distributor tidak valid. Pilih dari daftar yang tersedia.";
+            document.getElementById('loginCust').classList.add('invalid-value');
+            return;
+        }
+        document.getElementById('loginCust').classList.remove('invalid-value');
+
+        btn.disabled = true;
+        btn.innerText = "⏳ Memeriksa Kredensial...";
+        msg.innerText = "";
+
+        try {
+            const url = `${SCRIPT_URL}?action=login&custName=${encodeURIComponent(custName)}&password=${encodeURIComponent(password)}`;
+            const res = await fetch(url);
+            const json = await res.json();
+
+            if (json.status === 'success') {
+                activeCustomer = custName;
+                activePassword = password;
+                db = json; 
+
+                document.getElementById('login-section').style.display = 'none';
+                document.body.style.alignItems = 'flex-start'; 
+                document.getElementById('po-document').style.display = 'block';
+
+                setupPOForm(); 
+            } else {
+                msg.innerText = "❌ " + json.message;
+                btn.disabled = false;
+                btn.innerText = "🔑 Masuk ke Form PO";
+            }
+        } catch (error) {
+            msg.innerText = "❌ Gagal terhubung ke server.";
+            btn.disabled = false;
+            btn.innerText = "🔑 Masuk ke Form PO";
+        }
+    };
+
+    function setupPOForm() {
+        document.getElementById('headName').innerText = db.custInfo.name;
+        document.getElementById('headAddr').innerText = db.custInfo.address;
+        document.getElementById('custNameDisplay').value = db.custInfo.name;
+        document.getElementById('custCode').value = db.custInfo.code;
+
+        // v19: Fill datalist (bukan <select>) — Sales, Segment, Ship
+        const fillDatalist = (dlId, data, textKey) => {
+            const dl = document.getElementById(dlId);
+            dl.innerHTML = '';
+            data.forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d[textKey];
+                dl.appendChild(opt);
+            });
+        };
+
+        fillDatalist('selSegList',   db.seg,   'name');
+        fillDatalist('selSalesList', db.sales, 'name');
+        fillDatalist('selShipList',  db.ship,  'name');
+
+        initTable(12);
+    }
+
+    // v19: Generic handler untuk validate datalist input
+    // Cek apakah value yang diketik user ada di data array (db.sales, db.seg, db.ship)
+    // Kalau ada → panggil callback (updateSales/updateSeg/updateShip)
+    // Kalau tidak ada (masih partial typing) → mark invalid, jangan trigger callback
+    function onDatalistInput(inputEl, dbKey, callback) {
+        const val = inputEl.value.trim();
+        if (!val) {
+            inputEl.classList.remove('invalid-value');
+            callback();  // reset dependent fields
+            return;
+        }
+        const dataArr = db[dbKey] || [];
+        const found = dataArr.find(d => d.name === val);
+        if (found) {
+            inputEl.classList.remove('invalid-value');
+            callback();
+        } else {
+            // Belum match exact — mungkin masih ngetik. Jangan flag invalid kecuali user kelihatannya berhenti
+            // Strategi: clear dependent field tapi jangan tandai invalid (UI noise)
+            inputEl.classList.remove('invalid-value');
+            // Clear dependent untuk semua kemungkinan
+            const segCode = document.getElementById('segCode');
+            const salesEmail = document.getElementById('salesEmail');
+            const shipAddr = document.getElementById('shipAddr');
+            if (dbKey === 'seg' && segCode) segCode.value = '';
+            if (dbKey === 'sales' && salesEmail) salesEmail.value = '';
+            if (dbKey === 'ship' && shipAddr) shipAddr.value = '';
+        }
+    }
+
+    function initTable(rows) {
+        const tbody = document.getElementById('itemBody');
+
+        // v19: Build SINGLE shared datalist untuk semua row (memory efficient)
+        let dl = document.getElementById('productList');
+        if (!dl) {
+            dl = document.createElement('datalist');
+            dl.id = 'productList';
+            document.body.appendChild(dl);
+        }
+        dl.innerHTML = '';
+        if (db.prod && db.prod.length > 0) {
+            db.prod.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.name;
+                dl.appendChild(opt);
+            });
+        }
+
+        const noProdMsg = (!db.prod || db.prod.length === 0)
+            ? 'placeholder="⚠ ERROR: Data Produk Kosong"'
+            : 'placeholder="Ketik untuk cari produk..."';
+
+        for(let i=1; i<=rows; i++) {
+            tbody.innerHTML += `
+                <tr class="item-row" data-allocated="0" data-historical="0">
+                    <td class="col-num">${i}</td>
+                    <td class="col-mat"><input type="text" class="edit m-code" readonly style="font-size:10px;"></td>
+                    <td><input type="text" class="searchable item-select" list="productList" ${noProdMsg} autocomplete="off" oninput="onProductInput(this)" style="width:100%; padding:4px; border:1px solid #ccc; border-radius:3px; font-size:11px;"></td>
+                    <td class="col-qty"><input type="number" class="edit i-qty" value="0" min="0" oninput="calc(this)" style="text-align:center;"></td>
+                    <td class="col-pricelist"><input type="text" class="readonly-num i-pricelist" readonly value="0"></td>
+                    <td class="col-price"><input type="text" class="readonly-num i-price" readonly value="0"></td>
+                    <td class="col-disc"><span class="i-disc">0%</span></td>
+                    <td class="col-net"><input type="text" class="readonly-num i-net" readonly value="0"></td>
+                    <td class="col-status"><span class="status-dot s-white" title="No PSM"></span></td>
+                    <td class="col-warn warn-cell"><span class="i-warn"></span></td>
+                </tr>`;
+        }
+    }
+
+    // v19: Product input handler — trigger upRow hanya kalau value match exact ke db.prod
+    function onProductInput(inputEl) {
+        const val = inputEl.value.trim();
+        if (!val) {
+            // User clear product → reset row sepenuhnya
+            inputEl.classList.remove('invalid-value');
+            upRowReset(inputEl);
+            return;
+        }
+        const prod = (db.prod || []).find(p => p.name === val);
+        if (prod) {
+            // Exact match → trigger upRow logic
+            inputEl.classList.remove('invalid-value');
+            upRow(inputEl);
+        } else {
+            // Partial typing — biarkan, jangan reset
+            // Tidak set invalid-value class supaya tidak ngeselin pas user lagi ngetik
+        }
+    }
+
+    // v19: Reset 1 row (dipakai pas user clear product input)
+    function upRowReset(inputEl) {
+        const tr = inputEl.closest('tr');
+        tr.querySelector('.m-code').value = '';
+        tr.querySelector('.i-pricelist').value = '0';
+        tr.querySelector('.i-price').value = '0';
+        tr.querySelector('.i-qty').value = '0';
+        const dot = tr.querySelector('.status-dot');
+        dot.className = 'status-dot s-white';
+        dot.title = 'No PSM';
+        tr.dataset.allocated = '0';
+        tr.dataset.historical = '0';
+        removeWarningRow(tr);
+        calc(inputEl);
+    }
+
+    function updateShip() {
+        const sName = document.getElementById('selShip').value;
+        const s = db.ship.find(x => String(x.name).trim() === String(sName).trim());
+        document.getElementById('shipAddr').value = s ? s.address : "";
+    }
+
+    function updateSeg() {
+        const val = document.getElementById('selSeg').value;
+        const s = db.seg.find(x => x.name === val);
+        document.getElementById('segCode').value = s ? s.code : "";
+    }
+
+    function updateSales() {
+        const val = document.getElementById('selSales').value;
+        const s = db.sales.find(x => x.name === val);
+        document.getElementById('salesEmail').value = s ? s.email : "";
+    }
+
+    async function upRow(el) {
+        // v19: el sekarang adalah <input> datalist (bukan <select> seperti dulu)
+        // Lookup product by name → ambil code & price dari db.prod array
+        const tr = el.closest('tr');
+        const codeInput = tr.querySelector('.m-code');
+        const priceListInput = tr.querySelector('.i-pricelist');
+        const priceInput = tr.querySelector('.i-price');
+        const qtyInput = tr.querySelector('.i-qty');
+        const statusDot = tr.querySelector('.status-dot');
+
+        const selectedName = el.value.trim();
+
+        // Reset row jika input kosong
+        if (!selectedName) {
+            upRowReset(el);
+            return;
+        }
+
+        // v19: Lookup ke db.prod
+        const product = (db.prod || []).find(p => p.name === selectedName);
+        if (!product) {
+            // Tidak ditemukan — biarkan (mungkin user masih ngetik)
+            // onProductInput sudah handle case ini, function ini tidak dipanggil
+            return;
+        }
+
+        const prodCode = String(product.code);
+        const normalPrice = parseFloat(product.price) || 0;
+        const currentCustCode = document.getElementById('custCode').value;
+
+        codeInput.value = prodCode;
+        priceListInput.value = normalPrice.toLocaleString('id-ID');
+        qtyInput.value = qtyInput.value === '0' ? 1 : qtyInput.value;
+
+        // Loading state
+        statusDot.className = 'status-dot s-loading';
+        statusDot.title = 'Memeriksa harga PSM...';
+        priceInput.value = "...";
+        qtyInput.disabled = true;
+
+        const searchKey = currentCustCode + prodCode;
+
+        try {
+            const fetchUrl = `${SCRIPT_URL}?action=cekHarga&searchKey=${encodeURIComponent(searchKey)}&custName=${encodeURIComponent(activeCustomer)}&password=${encodeURIComponent(activePassword)}`;
+            const response = await fetch(fetchUrl);
+            const result = await response.json();
+
+            let finalPrice = normalPrice;
+            let allocated = 0;
+            let historical = 0;
+
+            if (result.status === 'Approved') {
+                finalPrice = parseFloat(result.price);
+                allocated = parseFloat(result.allocatedQty) || 0;
+                historical = parseFloat(result.historicalQty) || 0;
+                statusDot.className = 'status-dot s-green';
+                statusDot.title = result.psmRef
+                    ? `PSM ${result.psmRef} — Alokasi: ${allocated}, Sudah order bulan ini: ${historical}`
+                    : 'PSM Valid';
+            } else {
+                statusDot.className = 'status-dot s-white';
+                statusDot.title = 'No PSM — harga Price List';
+            }
+
+            tr.dataset.allocated = allocated;
+            tr.dataset.historical = historical;
+
+            priceInput.value = finalPrice.toLocaleString('id-ID');
+            qtyInput.disabled = false;
+            calc(el);
+        } catch (error) {
+            statusDot.className = 'status-dot s-white';
+            statusDot.title = 'Error cek harga — pakai Price List';
+            priceInput.value = normalPrice.toLocaleString('id-ID');
+            tr.dataset.allocated = '0';
+            tr.dataset.historical = '0';
+            qtyInput.disabled = false;
+            calc(el);
+        }
+    }
+
+    // v18: Helper — hapus baris warning di bawah row
+    function removeWarningRow(tr) {
+        const next = tr.nextElementSibling;
+        if (next && next.classList.contains('warn-row')) {
+            next.remove();
+        }
+    }
+
+    // v18: Helper — set warning text di bawah row (screen-only, NOT PDF)
+    function setWarningRow(tr, message) {
+        removeWarningRow(tr);
+        if (!message) return;
+        const colCount = tr.children.length;
+        const warnTr = document.createElement('tr');
+        warnTr.className = 'warn-row';
+        warnTr.innerHTML = `<td colspan="${colCount}">⚠ ${escapeHTML(message)}</td>`;
+        tr.parentNode.insertBefore(warnTr, tr.nextSibling);
+    }
+
+    function calc(el) {
+        const tr = el.closest('tr');
+        const qty = parseFloat(tr.querySelector('.i-qty').value) || 0;
+
+        const priceListStr = tr.querySelector('.i-pricelist').value.replace(/\./g, '');
+        const priceList = isNaN(parseFloat(priceListStr)) ? 0 : parseFloat(priceListStr);
+
+        const priceStr = tr.querySelector('.i-price').value.replace(/\./g, '');
+        const price = isNaN(parseFloat(priceStr)) ? 0 : parseFloat(priceStr);
+
+        // v18: Hitung Net Amount
+        const net = qty * price;
+        tr.querySelector('.i-net').value = net.toLocaleString('id-ID');
+
+        // v18: Hitung Disc% = (PriceList - Unit Price) / PriceList × 100
+        const discEl = tr.querySelector('.i-disc');
+        if (priceList > 0 && price > 0) {
+            const disc = ((priceList - price) / priceList) * 100;
+            discEl.textContent = disc.toFixed(1) + '%';
+            // Color hint: positive disc = green, no disc = grey, negative = red (jarang)
+            if (disc > 0.5) discEl.style.color = '#27ae60';
+            else if (disc < -0.5) discEl.style.color = '#e74c3c';
+            else discEl.style.color = '#666';
+        } else {
+            discEl.textContent = '0%';
+            discEl.style.color = '#666';
+        }
+
+        // ============================================================
+        // v18: Warning A & B logic
+        // Hanya berlaku kalau row punya PSM (allocated > 0)
+        // ============================================================
+        const warnSpan = tr.querySelector('.i-warn');
+        const allocated = parseFloat(tr.dataset.allocated) || 0;
+        const historical = parseFloat(tr.dataset.historical) || 0;
+
+        let warnMsg = "";
+        if (allocated > 0 && qty > 0) {
+            if (qty > allocated) {
+                // Warning A — qty input langsung melebihi alokasi
+                warnMsg = "Qty yang Anda ajukan melebihi alokasi yang ada, silakan hubungi Sales Manager FLI";
+            } else if ((qty + historical) > allocated) {
+                // Warning B — akumulasi dengan historical melebihi alokasi
+                warnMsg = "Akumulasi order Anda bulan ini melebihi alokasi yang ada, silakan hubungi Sales Manager FLI";
+            }
+        }
+
+        warnSpan.textContent = warnMsg;
+        if (warnMsg) {
+            setWarningRow(tr, warnMsg);
+            tr.dataset.hasWarning = 'true';
+        } else {
+            removeWarningRow(tr);
+            tr.dataset.hasWarning = 'false';
+        }
+
+        // Update subtotal & grand total
+        let subTotal = 0;
+        document.querySelectorAll('.i-net').forEach(row => {
+            subTotal += parseFloat(row.value.replace(/\./g, '')) || 0;
+        });
+
+        const ppn = subTotal * 0.11;
+        const grandTotal = subTotal + ppn;
+
+        document.getElementById('vSubTotal').innerText = subTotal.toLocaleString('id-ID');
+        document.getElementById('vPPN').innerText = Math.round(ppn).toLocaleString('id-ID');
+        document.getElementById('vTotal').innerText = Math.round(grandTotal).toLocaleString('id-ID');
+    }
+
+    function getFileName() {
+        const poNum = document.getElementById('noPO').value || 'DRAFT';
+        const date = new Date();
+        const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
+        const monthStr = months[date.getMonth()];
+        const year = date.getFullYear();
+        return `FLI-${poNum}-${monthStr}-${year}.pdf`;
+    }
+
+    document.getElementById('poForm').onsubmit = async function(e) {
+        e.preventDefault();
+
+        let isStillLoading = false;
+        document.querySelectorAll('.i-price').forEach(el => { if(el.value === "...") isStillLoading = true; });
+        if(isStillLoading) { alert("Tunggu harga selesai dimuat."); return; }
+
+        // ============================================================
+        // v19: Validasi datalist inputs — harus exact match dengan list
+        // ============================================================
+        const validateDatalist = (inputId, dbKey, label) => {
+            const el = document.getElementById(inputId);
+            const val = el.value.trim();
+            if (!val) {
+                el.classList.add('invalid-value');
+                return `${label} belum diisi`;
+            }
+            const found = (db[dbKey] || []).find(d => d.name === val);
+            if (!found) {
+                el.classList.add('invalid-value');
+                return `${label} "${val}" tidak ada di daftar. Pilih dari saran yang muncul.`;
+            }
+            el.classList.remove('invalid-value');
+            return null;
+        };
+
+        const errors = [];
+        const e1 = validateDatalist('selSales', 'sales', 'Sales PIC');     if (e1) errors.push(e1);
+        const e2 = validateDatalist('selSeg',   'seg',   'Segment');       if (e2) errors.push(e2);
+        const e3 = validateDatalist('selShip',  'ship',  'Ship To Name');  if (e3) errors.push(e3);
+
+        // Validasi product di setiap row yang punya qty > 0
+        document.querySelectorAll('#itemBody tr.item-row').forEach((tr, idx) => {
+            const inp = tr.querySelector('.item-select');
+            const qtyVal = parseFloat(tr.querySelector('.i-qty').value) || 0;
+            const name = inp.value.trim();
+            if (qtyVal > 0 && name) {
+                const found = (db.prod || []).find(p => p.name === name);
+                if (!found) {
+                    inp.classList.add('invalid-value');
+                    errors.push(`Produk di baris ${idx + 1} ("${name}") tidak ada di daftar.`);
+                } else {
+                    inp.classList.remove('invalid-value');
+                }
+            }
+        });
+
+        if (errors.length > 0) {
+            alert("⚠ Form tidak valid:\n\n• " + errors.join("\n• "));
+            return;
+        }
+
+        // ============================================================
+        // v18: Block submit jika ada row dengan warning
+        // ============================================================
+        let warningRows = [];
+        document.querySelectorAll('#itemBody tr.item-row').forEach((tr, idx) => {
+            if (tr.dataset.hasWarning === 'true') {
+                const prodName = tr.querySelector('.item-select').value || `Row ${idx + 1}`;
+                warningRows.push(prodName);
+            }
+        });
+
+        if (warningRows.length > 0) {
+            alert(
+                "⚠ Tidak dapat menyimpan / men-download PDF.\n\n" +
+                "Produk berikut memiliki peringatan:\n  • " + warningRows.join("\n  • ") + "\n\n" +
+                "Untuk download, keluarkan semua produk dengan peringatan.\n" +
+                "Selanjutnya untuk produk dengan peringatan silakan hubungi Sales Manager yang bersangkutan."
+            );
+            return;
+        }
+
+        const actionZone = document.getElementById('actionZone');
+        const btn = document.getElementById('btnSubmit');
+        const msg = document.getElementById('msg');
+        
+        actionZone.style.display = 'none';
+        window.scrollTo(0, 0);
+
+        const element = document.getElementById('po-document');
+
+        // v18: Hide warning rows sebelum render PDF (PDF harus clean dari warning)
+        const warnRowsBefore = document.querySelectorAll('tr.warn-row');
+        warnRowsBefore.forEach(r => r.style.display = 'none');
+
+        await html2pdf().set({
+            margin: [5, 5, 0, 5], 
+            filename: getFileName(),
+            image: { type: 'jpeg', quality: 0.98 }, 
+            html2canvas: { scale: 2, useCORS: true, scrollY: 0 }, 
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        }).from(element).save();
+
+        // Restore warning rows setelah PDF selesai
+        warnRowsBefore.forEach(r => r.style.display = '');
+
+        actionZone.style.display = 'block';
+        btn.disabled = true; 
+        btn.innerHTML = "⏳ Menyimpan ke Database...";
+        btn.style.backgroundColor = "#6c757d"; 
+        msg.innerText = "Mengirim rincian order...";
+        msg.style.color = "var(--blue)";
+
+        try {
+            const items = [];
+            document.querySelectorAll('#itemBody tr.item-row').forEach(tr => {
+                const pName = tr.querySelector('.item-select').value;
+                const qty = parseFloat(tr.querySelector('.i-qty').value) || 0;
+                if(pName && qty > 0) {
+                    items.push({
+                        matCode: tr.querySelector('.m-code').value,
+                        prodName: pName,
+                        qty: qty,
+                        price: tr.querySelector('.i-price').value.replace(/\./g, ''),
+                        rowTotal: tr.querySelector('.i-net').value.replace(/\./g, '')
+                    });
+                }
+            });
+
+            const payload = {
+                password: activePassword,
+                salesEmail: document.getElementById('salesEmail').value,
+                salesName: document.getElementById('selSales').value,
+                noPO: document.getElementById('noPO').value,
+                date: document.getElementById('curDate').innerText,
+                custCode: document.getElementById('custCode').value,
+                custName: document.getElementById('custNameDisplay').value,
+                segmentName: document.getElementById('selSeg').value,
+                shipName: document.getElementById('selShip').value,
+                shipAddress: document.getElementById('shipAddr').value,
+                pembuat: document.getElementById('inpPembuat').value,
+                subTotal: document.getElementById('vSubTotal').innerText.replace(/\./g, ''),
+                ppn: document.getElementById('vPPN').innerText.replace(/\./g, ''),
+                grandTotal: document.getElementById('vTotal').innerText.replace(/\./g, ''),
+                items: items
+            };
+
+            const response = await fetch(SCRIPT_URL, {
+                method: 'POST',
+                body: JSON.stringify(payload),
+                headers: { 'Content-Type': 'text/plain' }
+            });
+            
+            const resultJSON = await response.json();
+
+            if(!response.ok || resultJSON.result === "Error") {
+                throw new Error(resultJSON.message || "Gagal menyimpan ke Spreadsheet");
+            }
+            
+            msg.innerText = "✅ DATA BERHASIL DISIMPAN & PDF TERUNDUH!";
+            msg.style.color = "green";
+            
+            btn.innerHTML = "✅ Selesai";
+            btn.style.backgroundColor = "#4caf50";
+
+        } catch (err) {
+            msg.innerText = "❌ Terjadi Kesalahan: " + err.message;
+            msg.style.color = "red";
+            
+            btn.disabled = false; 
+            btn.innerHTML = "💾 Coba Save Ulang";
+            btn.style.backgroundColor = "var(--blue)"; 
+        }
+    };
+</script>
+</body>
+</html>
